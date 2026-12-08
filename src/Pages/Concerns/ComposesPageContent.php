@@ -96,7 +96,7 @@ trait ComposesPageContent
             }
 
             $key = ! $seenBlock ? 'content-before' : (++$after === 1 ? 'content-after' : 'content-after-'.$after);
-            $blocks[] = $this->contentSchemaBlock($key, $segment['components'] ?? []);
+            $blocks[] = $this->contentSchemaBlock($key, $segment['components']);
         }
 
         return $blocks;
