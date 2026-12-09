@@ -145,7 +145,11 @@ class ActionController
         ], static fn (mixed $value): bool => $value !== null));
 
         if ($redirectsItself) {
-            return $result;
+            // `return redirect()->away($url)`: another origin needs a full page load, an Inertia
+            // visit is an XHR its CORS would block.
+            return \AlfaSix\Alfakit\Support\Url::leavesOrigin($result->getTargetUrl(), $request)
+                ? Inertia::location($result->getTargetUrl())
+                : $result;
         }
 
         $redirect = $action->getSuccessRedirectUrl();

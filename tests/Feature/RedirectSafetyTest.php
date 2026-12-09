@@ -124,3 +124,18 @@ it('sends the page redirect helper back for a URL on another host', function ():
         ->and($redirect('/admin/posts')->getTargetUrl())->toBe('http://localhost/admin/posts')
         ->and($redirect('https://docs.example.com/', external: true)->getTargetUrl())->toBe('https://docs.example.com/');
 });
+
+it('follows a redirect to another site that the handler returns itself with a full page load', function (): void {
+    $user = admin();
+    $this->actingAs($user);
+    SchemaActionsPage::reset();
+    SchemaActionsPage::$headerActionsUsing = fn (): array => [Action::make('go')->action(fn () => redirect()->away('https://docs.example.com/guide'))];
+
+    inertiaPost($this, '/admin/_alfakit/actions', [
+        'token' => SchemaActionsPage::token($user),
+        'component' => 'page',
+        'action' => 'go',
+    ])->assertStatus(409)->assertHeader('X-Inertia-Location', 'https://docs.example.com/guide');
+
+    SchemaActionsPage::reset();
+});
