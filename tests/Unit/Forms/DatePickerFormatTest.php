@@ -79,3 +79,18 @@ it('serialises day-first bounds, disabled dates and the focused date in the fiel
         ->and($schema['disabledDates'])->toBe(['05/12/2026'])
         ->and($schema['defaultFocusedDate'])->toBe('10/12/2026');
 });
+
+it('names the bound in the field format in the min and max date messages', function (): void {
+    $picker = DatePicker::make('due_on')->format('d/m/Y')->minDate('2026-12-01');
+    $schema = schema([$picker])->fill(['due_on' => null]);
+    $schema->applyClientState(['due_on' => '25/11/2026']);
+
+    try {
+        $schema->validate();
+        $message = null;
+    } catch (ValidationException $exception) {
+        $message = $exception->errors()['due_on'][0] ?? null;
+    }
+
+    expect($message)->toContain('01/12/2026')->not->toContain(':date');
+});
