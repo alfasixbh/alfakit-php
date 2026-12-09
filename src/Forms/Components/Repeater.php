@@ -700,6 +700,26 @@ class Repeater extends Field
     }
 
     /**
+     * Top-level item keys a relationship item's state keeps: the item key and the first
+     * segment of every item field's state path (hidden fields included, so they keep their
+     * value when they show again).
+     *
+     * @return array<int, string>
+     */
+    protected function getItemStateKeys(): array
+    {
+        $relationship = $this->getRelationship();
+        $keys = $relationship === null ? [] : [$this->getItemKeyName($relationship)];
+        $itemPath = $this->getItemSchema(self::TEMPLATE_INDEX)->getStatePath();
+
+        foreach ($this->getItemFields(self::TEMPLATE_INDEX, withHidden: true) as $field) {
+            $keys[] = explode('.', $field->getStatePathRelativeTo($itemPath))[0];
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
      * Pivot columns a BelongsToMany repeater reads and writes: the item fields other than
      * the pivot keys, plus the order column.
      *
@@ -993,15 +1013,18 @@ class Repeater extends Field
 
         $records = $this->getManagedRecords();
         $this->relatedRecords = $records;
+        $keys = $this->getItemStateKeys();
 
-        $items = array_values(array_map(function (Model $related): array {
+        $items = array_values(array_map(function (Model $related) use ($keys): array {
             $data = $related->attributesToArray();
 
             if ($this->mutateRelationshipDataBeforeFillUsing !== null) {
                 $data = $this->evaluate($this->mutateRelationshipDataBeforeFillUsing, ['data' => $data, 'record' => $related], [Model::class => $related, $related::class => $related]) ?? $data;
             }
 
-            return $data;
+            // The item state goes to the browser: only what the item fields read and the
+            // item key, never the related record's other columns (tokens, hashes, notes).
+            return Arr::only(is_array($data) ? $data : [], $keys);
         }, $records));
 
         $this->getContainer()->getRootSchema()->setStateAt($this->getStatePath(), $items);
