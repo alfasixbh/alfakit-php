@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AlfaSix\Alfakit\Tables\Filters\QueryBuilder\Constraints;
 
+use AlfaSix\Alfakit\Support\SearchQuery;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -61,16 +62,19 @@ class TextConstraint extends Constraint
         }
 
         $negated = str_starts_with($operator, 'not_');
+        // `%`, `_` (and the escape character) typed by the user are text, not wildcards.
+        $escaped = SearchQuery::escape((string) $value);
         $pattern = match ($negated ? substr($operator, 4) : $operator) {
-            'contains' => "%{$value}%",
-            'starts_with' => "{$value}%",
-            'ends_with' => "%{$value}",
+            'contains' => "%{$escaped}%",
+            'starts_with' => "{$escaped}%",
+            'ends_with' => "%{$escaped}",
             default => (string) $value,
         };
 
         $lower = 'lower('.$query->getQuery()->getGrammar()->wrap($column).')';
-        $comparison = $operator === 'equals' || $operator === 'not_equals' ? ['=', '!='] : ['like', 'not like'];
-        $sql = $lower.' '.($negated ? $comparison[1] : $comparison[0]).' ?';
+        $isEquality = $operator === 'equals' || $operator === 'not_equals';
+        $comparison = $isEquality ? ['=', '!='] : ['like', 'not like'];
+        $sql = $lower.' '.($negated ? $comparison[1] : $comparison[0]).' ?'.($isEquality ? '' : " escape '".SearchQuery::ESCAPE."'");
 
         if ($negated) {
             // Records without a value don't contain the text either.

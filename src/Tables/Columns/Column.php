@@ -608,7 +608,7 @@ abstract class Column
         }
 
         $method = $or ? 'orWhereRaw' : 'whereRaw';
-        $query->{$method}("{$sql} {$operator} ?", [...$subQuery->getBindings(), "%{$search}%"]);
+        $query->{$method}("{$sql} {$operator} ? escape '".SearchQuery::ESCAPE."'", [...$subQuery->getBindings(), '%'.SearchQuery::escape($search).'%']);
     }
 
     protected function applyLike(Builder $query, string $column, string $search, bool $or): void

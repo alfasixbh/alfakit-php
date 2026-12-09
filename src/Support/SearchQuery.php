@@ -13,6 +13,13 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 class SearchQuery
 {
     /**
+     * The LIKE escape character. `!` rather than a backslash: a backslash in the `escape` clause
+     * is read differently by MySQL (string escapes) and PostgreSQL, `!` is the same on
+     * SQLite, MySQL, MariaDB and PostgreSQL, and a backslash is then an ordinary character.
+     */
+    public const string ESCAPE = '!';
+
+    /**
      * Add `column like %search%` to the query.
      *
      * PostgreSQL's `like` is case-sensitive and refuses a number or date column, so there the
