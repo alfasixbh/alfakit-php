@@ -35,7 +35,7 @@ trait HasExtraAttributes
         $temporaryAttributes = [];
 
         foreach ($this->extraAttributes as $extraAttributes) {
-            $temporaryAttributes = array_merge($temporaryAttributes, $this->evaluate($extraAttributes) ?? []);
+            $temporaryAttributes = \AlfaSix\Alfakit\Support\Attributes::merge($temporaryAttributes, $this->evaluate($extraAttributes) ?? []);
         }
 
         return $temporaryAttributes;

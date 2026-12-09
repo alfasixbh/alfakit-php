@@ -38,7 +38,7 @@ trait HasExtraFieldWrapperAttributes
         $attributes = [];
 
         foreach ($this->extraFieldWrapperAttributes as $extraAttributes) {
-            $attributes = array_merge($attributes, $this->evaluate($extraAttributes) ?? []);
+            $attributes = \AlfaSix\Alfakit\Support\Attributes::merge($attributes, $this->evaluate($extraAttributes) ?? []);
         }
 
         return $attributes;

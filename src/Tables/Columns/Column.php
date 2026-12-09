@@ -1079,7 +1079,7 @@ abstract class Column
         $attributes = [];
 
         foreach ($stack as $item) {
-            $attributes = [...$attributes, ...($this->evaluate($item) ?? [])];
+            $attributes = \AlfaSix\Alfakit\Support\Attributes::merge($attributes, $this->evaluate($item) ?? []);
         }
 
         return $attributes;

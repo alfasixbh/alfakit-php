@@ -33,7 +33,7 @@ trait HasExtraInputAttributes
         $attributes = [];
 
         foreach ($this->extraInputAttributes as $extra) {
-            $attributes = array_merge($attributes, $this->evaluate($extra) ?? []);
+            $attributes = \AlfaSix\Alfakit\Support\Attributes::merge($attributes, $this->evaluate($extra) ?? []);
         }
 
         return $attributes;

@@ -277,7 +277,7 @@ trait HasModal
 
         foreach ($stack as $item) {
             $resolved = $this->evaluate($item);
-            $attributes = [...$attributes, ...(is_array($resolved) ? $resolved : [])];
+            $attributes = \AlfaSix\Alfakit\Support\Attributes::merge($attributes, is_array($resolved) ? $resolved : []);
         }
 
         return $attributes;
