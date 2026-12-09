@@ -8,6 +8,7 @@ use AlfaSix\Alfakit\Infolists\Components\RepeatableEntry;
 use AlfaSix\Alfakit\Infolists\Components\TextEntry;
 use AlfaSix\Alfakit\Schemas\Components\Section;
 use AlfaSix\Alfakit\Schemas\Schema;
+use AlfaSix\Alfakit\Tests\Fixtures\Models\Comment;
 use AlfaSix\Alfakit\Tests\Fixtures\Models\Post;
 use AlfaSix\Alfakit\Tests\Fixtures\Models\User;
 
@@ -66,4 +67,30 @@ it('resolves state() closures against each item of a repeatable entry', function
     expect($schema[0]['items'][0][0]['state'])->toBe('Bob says')
         ->and($schema[0]['items'][1][0]['state'])->toBe('Cy says')
         ->and($schema[0]['items'][1][1]['state'])->toBe('Fixed');
+});
+
+it('injects the item record of a repeatable entry by type and by name', function (): void {
+    $author = User::query()->create(['name' => 'Ada', 'email' => 'ada-typed@example.com', 'password' => 'x']);
+    $post = Post::query()->create(['title' => 'Typed', 'slug' => 'typed', 'author_id' => $author->id]);
+    $post->comments()->create(['author_name' => 'Bob', 'body' => 'Nice']);
+    $post->comments()->create(['author_name' => 'Cy', 'body' => 'Great']);
+
+    $schema = Schema::make()->record($post)->components([
+        RepeatableEntry::make('comments')->table([
+            RepeatableEntry\TableColumn::make('Who'),
+            RepeatableEntry\TableColumn::make('Said'),
+        ])->schema([
+            TextEntry::make('who')->state(fn (Comment $record): string => $record->author_name.' says'),
+            TextEntry::make('said')->state(fn (Comment $comment): string => $comment->body)
+                ->visible(fn (Comment $record): bool => $record->body !== '')
+                ->label(fn (?Comment $record): string => 'Said'),
+        ]),
+    ]);
+
+    // Filling walks the visible components of the tree; the item entries aren't part of it.
+    $schema = $schema->fill()->toSchema();
+
+    expect($schema[0]['items'][0][0]['state'])->toBe('Bob says')
+        ->and($schema[0]['items'][1][0]['state'])->toBe('Cy says')
+        ->and($schema[0]['items'][1][1]['state'])->toBe('Great');
 });

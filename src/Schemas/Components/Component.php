@@ -114,12 +114,15 @@ abstract class Component
         ];
 
         if ($this->hasChildComponents()) {
-            $deferred = $this->shouldRenderDeferredPlaceholder();
-            // `deferLoading()`: the children arrive in a follow-up request; the renderer needs
-            // the paths of the fields inside to load them early when one has an error.
-            $schema['schema'] = $deferred ? [] : $this->getChildSchema()->toSchema();
-            $schema['deferred'] = $deferred ?: null;
-            $schema['deferredPaths'] = $deferred ? array_keys($this->getChildSchema()->getFlatFields()) : null;
+            if ($this->serializesChildSchema()) {
+                $deferred = $this->shouldRenderDeferredPlaceholder();
+                // `deferLoading()`: the children arrive in a follow-up request; the renderer needs
+                // the paths of the fields inside to load them early when one has an error.
+                $schema['schema'] = $deferred ? [] : $this->getChildSchema()->toSchema();
+                $schema['deferred'] = $deferred ?: null;
+                $schema['deferredPaths'] = $deferred ? array_keys($this->getChildSchema()->getFlatFields()) : null;
+            }
+
             $schema['dense'] = $this->isDense() ?: null;
             $schema['gap'] = $this->hasGap() ? null : false;
         }
@@ -138,6 +141,16 @@ abstract class Component
     public function shouldRenderDeferredPlaceholder(): bool
     {
         return false;
+    }
+
+    /**
+     * Whether `toSchema()` sends the child schema under `schema`. A component that renders
+     * its children once per item (RepeatableEntry) serialises them per item instead: here
+     * they would be evaluated against the owner record.
+     */
+    protected function serializesChildSchema(): bool
+    {
+        return true;
     }
 
     /**

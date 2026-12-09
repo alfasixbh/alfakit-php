@@ -41,9 +41,19 @@ class RepeatableEntry extends Entry
     public function toSchema(): array
     {
         $schema = parent::toSchema();
-        unset($schema['schema'], $schema['state']);
+        unset($schema['state']);
 
         return $schema;
+    }
+
+    /**
+     * The children are serialised per item (`items`), with the item as their `$record`:
+     * serialising them for the owner record ran closures typed to the item model
+     * (`fn (OrderItem $record) => …`) with the owner and crashed.
+     */
+    protected function serializesChildSchema(): bool
+    {
+        return false;
     }
 
     /**
