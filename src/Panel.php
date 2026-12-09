@@ -1986,26 +1986,47 @@ class Panel
     }
 
     /**
-     * Two pages, or a page and a resource, on the same path: the later route replaces the
-     * earlier one and its name goes missing, which fails every page of the panel with
-     * "Route not defined". Say which classes clash instead.
+     * Two pages, a page and a resource, or a resource page (a related-records page such as
+     * `/{record}/comments`) and a nested resource on the same path: the later route replaces
+     * the earlier one and its name goes missing, which fails every page of the panel with
+     * "Route not defined", or one of them silently wins. Say which classes clash instead.
+     * Route parameters are compared by position, not by name (`{record}` and `{post}`).
      */
     protected function ensureUniqueRoutePaths(): void
     {
+        /** @var array<string, array{owner: string, label: string, path: string}> $paths */
         $paths = [];
 
-        $claim = function (string $path, string $class) use (&$paths): void {
+        $claim = function (string $path, string $owner, ?string $label = null) use (&$paths): void {
             $path = trim($path, '/');
+            $key = (string) preg_replace('/\{[^}]*\}/', '{}', $path);
+            $label ??= "[{$owner}]";
 
-            if (isset($paths[$path]) && $paths[$path] !== $class) {
-                throw new LogicException("[{$paths[$path]}] and [{$class}] both use the path /".trim($this->path.'/'.$path, '/').' on the ['.$this->id.'] panel. Give one of them another slug (protected static ?string $slug).');
+            if (isset($paths[$key]) && $paths[$key]['owner'] !== $owner) {
+                throw new LogicException("{$paths[$key]['label']} and {$label} both use the path /".trim($this->path.'/'.$paths[$key]['path'], '/').' on the ['.$this->id.'] panel. Give one of them another slug (protected static ?string $slug) or route path.');
             }
 
-            $paths[$path] = $class;
+            $paths[$key] ??= ['owner' => $owner, 'label' => $label, 'path' => $path];
         };
 
         $this->mapPageRegistrations(static fn (string $page) => $claim($page::getClusterRoutePrefix().ltrim($page::getRoutePath(), '/'), $page));
-        $this->mapResourceRegistrations(static fn (string $resource) => $resource::hasPage('index') ? $claim($resource::getRoutePrefix(), $resource) : null);
+        $this->mapResourceRegistrations(static function (string $resource) use ($claim): void {
+            $prefix = trim($resource::getRoutePrefix(), '/');
+
+            if ($resource::hasPage('index')) {
+                $claim($prefix, $resource);
+            }
+
+            foreach ($resource::getPages() as $name => $registration) {
+                $path = trim($registration->path, '/');
+
+                if ($name === 'index' || $path === '') {
+                    continue;
+                }
+
+                $claim($prefix.'/'.$path, $resource, "[{$registration->page}] (the [{$name}] page of [{$resource}])");
+            }
+        });
     }
 
     protected function registerRoutesForDomain(Router $router, ?string $domain): void
