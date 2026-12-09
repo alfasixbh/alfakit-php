@@ -148,9 +148,17 @@ class ActionController
             return $result;
         }
 
-        $redirect = \AlfaSix\Alfakit\Support\Url::sanitize($action->getSuccessRedirectUrl());
+        $redirect = $action->getSuccessRedirectUrl();
 
-        return $redirect !== null ? redirect()->to($redirect) : back();
+        if ($redirect === null) {
+            return back();
+        }
+
+        // Another origin (`successRedirectUrl($url, external: true)`) needs a full page load:
+        // an Inertia visit is an XHR the other site's CORS would block.
+        return $request->header('X-Inertia') && \AlfaSix\Alfakit\Support\Url::leavesOrigin($redirect, $request)
+            ? Inertia::location($redirect)
+            : redirect()->to($redirect);
     }
 
     /**

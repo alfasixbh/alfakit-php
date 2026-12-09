@@ -1029,11 +1029,14 @@ abstract class Page
     }
 
     /**
-     * Redirect helper honouring the panel URL structure.
+     * Redirect to a path or a URL on the current host; another host needs `external: true`.
+     * Anything else (`//host`, `javascript:`, another host without the opt-in) goes back.
      */
-    protected function redirect(string $url): \Illuminate\Http\RedirectResponse
+    protected function redirect(string $url, bool $external = false): \Illuminate\Http\RedirectResponse
     {
-        return redirect()->to($url);
+        $url = \AlfaSix\Alfakit\Support\Url::safeRedirect($url, $external);
+
+        return $url === null ? redirect()->back() : redirect()->to($url);
     }
 
     protected function makeAction(string $name, ?Closure $callback = null): Action

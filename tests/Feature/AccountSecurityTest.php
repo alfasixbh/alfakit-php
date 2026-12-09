@@ -300,3 +300,25 @@ it('keeps the session signed in after the password is changed on the profile pag
     expect(Illuminate\Support\Facades\Hash::check('a-new-password-1', $fresh->password))->toBeTrue()
         ->and(session('password_hash_'.alfakit()->getPanel('account')->getAuthGuard()))->toBe($fresh->getAuthPassword());
 });
+
+it('does not send the user to another site when impersonation starts or ends', function (): void {
+    accountPanel();
+    $admin = accountUser(['role' => 'admin']);
+    $member = accountUser(['role' => 'member']);
+    $this->actingAs($admin);
+
+    $token = inertiaProps(inertiaGet($this, '/account/users'))['page']['token'];
+
+    // `backTo()` defaults to the previous URL, which the Referer header decides.
+    $this->post('/account/_alfakit/actions', ['token' => $token, 'component' => 'table', 'action' => 'impersonate', 'record' => $member->id], [
+        'X-Inertia' => 'true', 'X-Inertia-Version' => '', 'Accept' => 'application/json', 'Referer' => 'https://evil.test/back',
+    ])->assertRedirect('http://localhost/account');
+
+    $this->assertAuthenticatedAs($member);
+    $this->post('/account/impersonation/leave')->assertRedirect('http://localhost/account');
+
+    $panel = alfakit()->getPanel('account');
+    $this->actingAs($admin);
+
+    expect(Impersonation::start($panel, $member, redirectUrl: 'https://evil.test/land')->getTargetUrl())->toBe('http://localhost/account');
+});

@@ -9,6 +9,7 @@ use AlfaSix\Alfakit\Contracts\CanBeImpersonated;
 use AlfaSix\Alfakit\Contracts\CanImpersonate;
 use AlfaSix\Alfakit\Contracts\HasTenants;
 use AlfaSix\Alfakit\Panel;
+use AlfaSix\Alfakit\Support\Url;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\UserProvider;
@@ -78,7 +79,8 @@ final class Impersonation
 
         session()->put(self::sessionKey($panel), [
             'impersonator' => $impersonator?->getAuthIdentifier(),
-            'back' => $backUrl ?? url()->previous($panel->getUrl()),
+            // A path or a URL on this host only: `url()->previous()` comes from the Referer.
+            'back' => Url::safeRedirect($backUrl ?? url()->previous($panel->getUrl())) ?? $panel->getUrl(),
         ]);
 
         if (method_exists($guard, 'login')) {
@@ -88,7 +90,7 @@ final class Impersonation
         // A new session id for the new identity; the impersonation record is kept.
         session()->migrate(true);
 
-        return redirect()->to($redirectUrl ?? self::homeOf($panel, $target));
+        return redirect()->to(Url::safeRedirect($redirectUrl) ?? self::homeOf($panel, $target));
     }
 
     /**
@@ -143,7 +145,7 @@ final class Impersonation
 
         $back = is_array($record) && is_string($record['back'] ?? null) ? $record['back'] : null;
 
-        return redirect()->to($back ?? $panel->getUrl());
+        return redirect()->to(Url::safeRedirect($back) ?? $panel->getUrl());
     }
 
     /**

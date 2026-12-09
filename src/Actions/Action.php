@@ -106,6 +106,8 @@ class Action
 
     protected string|Closure|null $successRedirectUrl = null;
 
+    protected bool|Closure $isSuccessRedirectExternal = false;
+
     protected bool|Closure $shouldCloseModal = true;
 
     protected ?Component $schemaComponent = null;
@@ -425,16 +427,30 @@ class Action
         return $this->arguments;
     }
 
-    public function successRedirectUrl(string|Closure|null $url): static
+    /**
+     * Where the browser goes after the action succeeded: a path (`/admin/posts`) or a URL on
+     * the current host. Another host needs `external: true` (a checkout page, a docs site);
+     * without it, or for any other value (`//host`, `javascript:`…), the action behaves as
+     * if no URL was set, so a URL built from request input can't send users off-site.
+     */
+    public function successRedirectUrl(string|Closure|null $url, bool|Closure $external = false): static
     {
         $this->successRedirectUrl = $url;
+        $this->isSuccessRedirectExternal = $external;
 
         return $this;
     }
 
+    /**
+     * The redirect target, or null when there is none or it isn't allowed (see
+     * {@see \AlfaSix\Alfakit\Support\Url::safeRedirect()}).
+     */
     public function getSuccessRedirectUrl(): ?string
     {
-        return $this->evaluate($this->successRedirectUrl);
+        return \AlfaSix\Alfakit\Support\Url::safeRedirect(
+            $this->evaluate($this->successRedirectUrl),
+            (bool) $this->evaluate($this->isSuccessRedirectExternal),
+        );
     }
 
     public function closeModal(bool|Closure $condition = true): static

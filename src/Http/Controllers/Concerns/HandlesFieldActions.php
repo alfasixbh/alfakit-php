@@ -102,7 +102,7 @@ trait HandlesFieldActions
             'result' => is_scalar($result) || is_array($result) || $result === null ? Serializable::value($result) : null,
             'download' => $download,
             'closeModal' => $action->shouldCloseModal(),
-            'redirect' => \AlfaSix\Alfakit\Support\Url::sanitize($action->getSuccessRedirectUrl()),
+            'redirect' => $action->getSuccessRedirectUrl(),
             'form' => SchemaDiff::respond($schema->toPayload(), is_array($fingerprints) ? $fingerprints : null, $state),
             // Field actions answer with JSON, so their notifications are shown from here.
             'notifications' => $this->pullFlashedNotifications($request),
