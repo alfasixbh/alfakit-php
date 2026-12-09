@@ -166,7 +166,9 @@ it('expires old context tokens', function (): void {
     $this->actingAs($user);
     alfakit()->setCurrentPanel(alfakit()->getPanel('admin'));
 
-    $token = (new SchemaContext('admin', ListPosts::class, issuedAt: time() - 2 * 86400))->toToken();
+    // One clock: SchemaContext checks the lifetime with now(), so the token is issued by it too.
+    $this->freezeTime();
+    $token = (new SchemaContext('admin', ListPosts::class, issuedAt: now()->getTimestamp() - 2 * 86400))->toToken();
 
     $this->postJson('/admin/_alfakit/actions', ['token' => $token, 'action' => 'create'])->assertStatus(419);
 });

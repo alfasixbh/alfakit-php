@@ -377,9 +377,11 @@ it('resets two-factor authentication, records sign-ins and revokes sessions', fu
 
     $admin = usersCommandUser();
     $user = usersCommandUser(['two_factor_secret' => 'secret']);
+    // One clock: the sessions list reads last_activity with Carbon, so it is written with it too.
+    $this->freezeTime();
     DB::table('sessions')->insert([
-        ['id' => 'a', 'user_id' => $user->id, 'ip_address' => '10.0.0.1', 'user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15', 'payload' => '', 'last_activity' => time()],
-        ['id' => 'b', 'user_id' => $user->id, 'ip_address' => '10.0.0.2', 'user_agent' => '', 'payload' => '', 'last_activity' => time() - 60],
+        ['id' => 'a', 'user_id' => $user->id, 'ip_address' => '10.0.0.1', 'user_agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15', 'payload' => '', 'last_activity' => now()->getTimestamp()],
+        ['id' => 'b', 'user_id' => $user->id, 'ip_address' => '10.0.0.2', 'user_agent' => '', 'payload' => '', 'last_activity' => now()->getTimestamp() - 60],
     ]);
     $this->actingAs($admin);
 
