@@ -114,7 +114,7 @@ abstract class Component
         ];
 
         if ($this->hasChildComponents()) {
-            if ($this->serializesChildSchema()) {
+            if (! $this->rendersChildrenPerItem()) {
                 $deferred = $this->shouldRenderDeferredPlaceholder();
                 // `deferLoading()`: the children arrive in a follow-up request; the renderer needs
                 // the paths of the fields inside to load them early when one has an error.
@@ -144,13 +144,14 @@ abstract class Component
     }
 
     /**
-     * Whether `toSchema()` sends the child schema under `schema`. A component that renders
-     * its children once per item (RepeatableEntry) serialises them per item instead: here
-     * they would be evaluated against the owner record.
+     * Whether the children are a template rendered once per item with the item as their
+     * `$record` (RepeatableEntry). Such children are not serialised under `schema`, nor
+     * evaluated when the tree's visible components are listed: there they would be
+     * evaluated against the owner record.
      */
-    protected function serializesChildSchema(): bool
+    public function rendersChildrenPerItem(): bool
     {
-        return true;
+        return false;
     }
 
     /**

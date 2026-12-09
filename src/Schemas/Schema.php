@@ -195,7 +195,9 @@ class Schema
         foreach ($this->getComponents($withHidden) as $component) {
             $components[] = $component;
 
-            if ($component->hasChildComponents()) {
+            // Per-item templates (RepeatableEntry) are listed with the hidden components only:
+            // their visibility depends on an item, not on this schema's record.
+            if ($component->hasChildComponents() && ($withHidden || ! $component->rendersChildrenPerItem())) {
                 array_push($components, ...$component->getChildSchema()->getFlatComponents($withHidden));
             }
         }

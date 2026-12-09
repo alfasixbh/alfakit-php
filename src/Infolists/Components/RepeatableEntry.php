@@ -51,9 +51,9 @@ class RepeatableEntry extends Entry
      * serialising them for the owner record ran closures typed to the item model
      * (`fn (OrderItem $record) => …`) with the owner and crashed.
      */
-    protected function serializesChildSchema(): bool
+    public function rendersChildrenPerItem(): bool
     {
-        return false;
+        return true;
     }
 
     /**

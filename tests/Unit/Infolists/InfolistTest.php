@@ -87,7 +87,9 @@ it('injects the item record of a repeatable entry by type and by name', function
         ]),
     ]);
 
-    // Filling walks the visible components of the tree; the item entries aren't part of it.
+    // Filling and finding components walk the visible components of the tree; the item
+    // entries are templates there, not evaluated for the owner record.
+    $schema->getFlatComponents();
     $schema = $schema->fill()->toSchema();
 
     expect($schema[0]['items'][0][0]['state'])->toBe('Bob says')
