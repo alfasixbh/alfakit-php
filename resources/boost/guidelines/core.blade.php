@@ -127,3 +127,7 @@ Action::make('publish')
 ### Testing
 
 Test panels with the page test helpers: `alfakit()->testPage(EditPost::class, ['record' => $post])->fillForm([...])->call('save')->assertHasNoFormErrors()`, plus `callAction()`, `callTableAction()`, `callTableBulkAction()`, `searchTable()`, `filterTable()`, `assertCanSeeTableRecords()`, `assertNotified()`; they drive the real Inertia pages and `/{panel}/_alfakit/*` endpoints (no Livewire). Full documentation: https://alfakit.dev/docs (also https://alfakit.dev/llms-full.txt).
+
+### Other server languages
+
+- This guideline is for the PHP package. Beta ports of AlfaKit's server side exist for Laravel Rust (the `alfakit` crate, https://alfakit.dev/docs/rust/introduction) and Laravel Go (the `github.com/alfasixbh/alfakit-go` module, https://alfakit.dev/docs/go/introduction). They send the same JSON to the same `@alfakit/*` renderers but have their own APIs and gaps (see their parity pages); don't mix their code into a PHP app.
