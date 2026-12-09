@@ -8,6 +8,7 @@ use AlfaSix\Alfakit\Forms\Components\Concerns\HasAffixes;
 use AlfaSix\Alfakit\Localization\Locale;
 use Carbon\CarbonInterface;
 use Closure;
+use DateTime;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -172,7 +173,7 @@ class DatePicker extends Field
             return null;
         }
 
-        return array_values(array_map(fn (mixed $option): string => (string) $this->formatBoundForDisplay($option), $options));
+        return array_values(array_map(fn (mixed $option): string => (string) $this->formatBoundForDisplay($option, reformatStrings: false), $options));
     }
 
     public function weekStartsOnMonday(): static
@@ -300,9 +301,11 @@ class DatePicker extends Field
             return null;
         }
 
-        $date = $value instanceof DateTimeInterface
-            ? Carbon::instance($value)
-            : Carbon::parse((string) $value, $this->getStorageTimezone());
+        $date = $this->parseDate($value, $this->getStorageTimezone());
+
+        if ($date === null) {
+            return null;
+        }
 
         if ($this->shiftsTimezone()) {
             $date = $date->setTimezone($this->getTimezone());
@@ -321,14 +324,64 @@ class DatePicker extends Field
         }
 
         if (! $this->shiftsTimezone()) {
-            return Carbon::parse((string) $value)->format($this->getFormat());
+            return $this->parseDate($value)?->format($this->getFormat());
         }
 
-        $date = $value instanceof DateTimeInterface
-            ? Carbon::instance($value)
-            : Carbon::parse((string) $value, $this->getTimezone());
+        return $this->parseDate($value, $this->getTimezone())?->setTimezone($this->getStorageTimezone())->format($this->getFormat());
+    }
 
-        return $date->setTimezone($this->getStorageTimezone())->format($this->getFormat());
+    /**
+     * A date object, or a string in the field's own `format()` (`05/12/2026` for `d/m/Y` is
+     * 5 December), else in any format Carbon reads (`2026-12-05`, ISO 8601). Never guessed
+     * first: PHP reads `05/12/2026` as 12 May. Throws for a string that is no date.
+     */
+    protected function parseDate(mixed $value, ?string $timezone = null): ?Carbon
+    {
+        if ($value instanceof DateTimeInterface) {
+            return Carbon::instance($value);
+        }
+
+        if (! is_string($value) && ! is_int($value) && ! is_float($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            $date = Carbon::createFromFormat('!'.$this->getFormat(), $value, $timezone);
+
+            // `31/02/2026` parses with a warning (as 3 March): not a date in this format.
+            if ($date instanceof Carbon && DateTime::getLastErrors() === false) {
+                return $date;
+            }
+        } catch (Throwable) {
+            // Another format: read it below.
+        }
+
+        return Carbon::parse($value, $timezone);
+    }
+
+    /**
+     * A sortable key for comparing a value with `minDate()` / `maxDate()`: the day for a
+     * date, the time for a time of day, the moment (in UTC) for a date-time.
+     */
+    protected function comparableDate(mixed $value, string $timezone): ?string
+    {
+        $date = $this->parseDate($value, $this->shiftsTimezone() ? $timezone : null);
+
+        if ($date === null) {
+            return null;
+        }
+
+        return match (true) {
+            ! $this->hasTime() => $date->format('Y-m-d'),
+            ! $this->hasDate() => $date->format('H:i:s'),
+            default => $date->setTimezone('UTC')->format('Y-m-d H:i:s'),
+        };
     }
 
     /** Only full date-times are moments in time; dates and times of day are not shifted. */
@@ -392,20 +445,33 @@ class DatePicker extends Field
     {
         $rules = [];
 
-        if (($min = $this->evaluate($this->minDate)) !== null) {
-            $rules[] = 'after_or_equal:'.($min instanceof DateTimeInterface ? $min->format($this->getFormat()) : $min);
-        }
+        // Compared here rather than with Laravel's `after_or_equal`, which reads the value
+        // with `strtotime()` and so swaps day and month of a `d/m/Y` value.
+        foreach (['after_or_equal' => $this->evaluate($this->minDate), 'before_or_equal' => $this->evaluate($this->maxDate)] as $rule => $bound) {
+            if ($bound === null || ($boundKey = $this->comparableDate($bound, $this->getTimezone())) === null) {
+                continue;
+            }
 
-        if (($max = $this->evaluate($this->maxDate)) !== null) {
-            $rules[] = 'before_or_equal:'.($max instanceof DateTimeInterface ? $max->format($this->getFormat()) : $max);
+            $display = $this->formatBoundForDisplay($bound);
+            $rules[] = function (string $attribute, mixed $value, Closure $fail) use ($rule, $boundKey, $display): void {
+                try {
+                    $key = $this->comparableDate($value, $this->getTimezone());
+                } catch (Throwable) {
+                    return;
+                }
+
+                if ($key !== null && ($rule === 'after_or_equal' ? $key < $boundKey : $key > $boundKey)) {
+                    $fail('validation.'.$rule)->translate(['date' => is_scalar($display) ? (string) $display : '']);
+                }
+            };
         }
 
         // `disabledDates()` greys the days out in the calendar; a typed or posted value (the
         // native input has no way to disable days) is refused here.
         if (($disabled = $this->getDisabledDays()) !== []) {
-            $rules[] = static function (string $attribute, mixed $value, Closure $fail) use ($disabled): void {
+            $rules[] = function (string $attribute, mixed $value, Closure $fail) use ($disabled): void {
                 try {
-                    $day = is_string($value) && $value !== '' ? Carbon::parse($value)->format('Y-m-d') : null;
+                    $day = is_string($value) && $value !== '' ? $this->parseDate($value)?->format('Y-m-d') : null;
                 } catch (Throwable) {
                     return;
                 }
@@ -431,7 +497,11 @@ class DatePicker extends Field
 
         foreach ((array) ($this->evaluate($this->disabledDates) ?? []) as $date) {
             try {
-                $dates[] = ($date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse((string) $date))->format($this->getFormat());
+                $parsed = $this->parseDate($date);
+
+                if ($parsed !== null) {
+                    $dates[] = $parsed->format($this->getFormat());
+                }
             } catch (Throwable) {
                 // Not a date: nothing to disable.
             }
@@ -449,7 +519,11 @@ class DatePicker extends Field
 
         foreach ((array) ($this->evaluate($this->disabledDates) ?? []) as $date) {
             try {
-                $days[] = ($date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse((string) $date))->format('Y-m-d');
+                $parsed = $this->parseDate($date);
+
+                if ($parsed !== null) {
+                    $days[] = $parsed->format('Y-m-d');
+                }
             } catch (Throwable) {
                 // Not a date.
             }
@@ -465,7 +539,7 @@ class DatePicker extends Field
         }
 
         try {
-            return Carbon::parse((string) $date, $this->shiftsTimezone() ? $this->getStorageTimezone() : null);
+            return $this->parseDate($date, $this->shiftsTimezone() ? $this->getStorageTimezone() : null);
         } catch (Throwable) {
             return null;
         }
@@ -474,10 +548,21 @@ class DatePicker extends Field
     /**
      * Min/max dates in the timezone the user edits in, so the calendar compares like with like.
      */
-    protected function formatBoundForDisplay(mixed $bound): mixed
+    protected function formatBoundForDisplay(mixed $bound, bool $reformatStrings = true): mixed
     {
         if (! $bound instanceof DateTimeInterface) {
-            return $bound;
+            // A string bound in another format (`2026-12-01` for a `d/m/Y` field) is sent in
+            // the field's format, which is the one the renderers parse it with. It is a date
+            // as the user sees it, so it isn't shifted between timezones.
+            if (! $reformatStrings || ! is_string($bound)) {
+                return $bound;
+            }
+
+            try {
+                return $this->parseDate($bound)?->format($this->getFormat()) ?? $bound;
+            } catch (Throwable) {
+                return $bound;
+            }
         }
 
         $date = Carbon::instance($bound);
