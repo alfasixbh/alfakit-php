@@ -2,7 +2,7 @@
 
 An admin panel builder for Laravel by [Alfa Six](https://alfasixbh.com). Build resources with forms and tables, actions with modals, dashboards with widgets, notifications, multi-tenancy and authentication entirely in PHP, and render them with React, Vue or Svelte through Inertia.js.
 
-> **Status: beta.** AlfaKit 0.1 is a public beta. Public APIs may still change before 1.0, so pin your versions.
+> **Status: beta.** AlfaKit 0.2 is a public beta. Public APIs may still change before 1.0, so pin your versions.
 
 This is a read-only split of the PHP package. Development, issues and pull requests happen in the monorepo: [alfasixbh/alfakit](https://github.com/alfasixbh/alfakit).
 
