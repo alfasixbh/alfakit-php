@@ -6,6 +6,7 @@ namespace AlfaSix\Alfakit\Commands;
 
 use AlfaSix\Alfakit\Commands\StarterKit\StarterKitInstaller;
 use AlfaSix\Alfakit\Support\PluginCompatibility;
+use AlfaSix\Alfakit\Support\UploadPolicy;
 use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Illuminate\Support\ServiceProvider;
@@ -134,6 +135,10 @@ class UpgradeCommand extends Command
 
         if ($direction !== []) {
             $notes[] = 'Your starter kit app ('.implode(', ', $direction).') does not follow the panel language\'s direction yet, so a right-to-left language (Arabic, Hebrew…) only mirrors AlfaKit\'s content, not the kit\'s sidebar, header and auth pages. Run php artisan alfakit:install --starter-kit --no-npm (with the --panel you installed with) to add <html dir>, dock the sidebar and the mobile menu on the right in right-to-left languages and switch the kit\'s header, auth layout, password field and settings components to logical classes, then rebuild your frontend.';
+        }
+
+        if (! UploadPolicy::configuresBlockedMimeTypes()) {
+            $notes[] = 'Your config/alfakit.php has no uploads.blocked_mime_types (it was published before the key existed). The default list of refused upload types (HTML, SVG, scripts, executables) now applies anyway; add \'blocked_mime_types\' => \\AlfaSix\\Alfakit\\Support\\UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES to its uploads group to make that visible, or your own list to replace it.';
         }
 
         $missing = $this->newMigrations();

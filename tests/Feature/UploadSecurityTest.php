@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AlfaSix\Alfakit\Forms\Components\FileUpload;
 use AlfaSix\Alfakit\Support\TemporaryUpload;
+use AlfaSix\Alfakit\Support\UploadPolicy;
 use AlfaSix\Alfakit\Tests\Fixtures\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -118,4 +119,55 @@ it('does not accept stored paths the field was not filled with', function (): vo
     $kept = schema([FileUpload::make('attachment')])->fill(['attachment' => 'invoices/mine.pdf']);
     $kept->rawState(['attachment' => ['invoices/mine.pdf']]);
     expect($kept->validate()['attachment'])->toBe('invoices/mine.pdf');
+});
+
+it('blocks dangerous types when a published config has an uploads group without blocked_mime_types', function (): void {
+    // An app that published config/alfakit.php before the key existed: its `uploads` array
+    // replaces the package's whole group (mergeConfigFrom merges top-level keys only).
+    config()->set('alfakit.uploads', [
+        'temporary_disk' => 'local',
+        'temporary_directory' => 'alfakit-tmp',
+        'max_age_hours' => 24,
+        'max_size_kb' => 12288,
+    ]);
+    $this->actingAs(uploader());
+
+    uploadFile(UploadedFile::fake()->createWithContent('page.html', "<!DOCTYPE html>\n<html><body><script>alert(1)</script></body></html>"))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('file');
+
+    expect(UploadPolicy::blockedMimeTypes())->toBe(UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES);
+});
+
+it('respects an explicit blocked_mime_types list', function (): void {
+    config()->set('alfakit.uploads.blocked_mime_types', ['text/plain']);
+    $this->actingAs(uploader());
+
+    uploadFile(UploadedFile::fake()->createWithContent('notes.txt', 'plain text'))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('file');
+
+    // The list replaces the default one, so HTML is no longer refused by it.
+    uploadFile(UploadedFile::fake()->createWithContent('page.html', "<!DOCTYPE html>\n<html><body>hi</body></html>"))
+        ->assertOk();
+});
+
+it('turns the blocked type check off only with an explicit empty list', function (): void {
+    config()->set('alfakit.uploads.blocked_mime_types', []);
+    $this->actingAs(uploader());
+
+    uploadFile(UploadedFile::fake()->createWithContent('page.html', "<!DOCTYPE html>\n<html><body>hi</body></html>"))
+        ->assertOk();
+
+    config()->set('alfakit.uploads.blocked_mime_types', null);
+
+    uploadFile(UploadedFile::fake()->createWithContent('page.html', "<!DOCTYPE html>\n<html><body>hi</body></html>"))
+        ->assertStatus(422);
+});
+
+it('keeps temporary uploads on the local disk when a published config lacks temporary_disk', function (): void {
+    config()->set('alfakit.uploads', ['max_size_kb' => 12288]);
+    config()->set('filesystems.default', 'public');
+
+    expect(TemporaryUpload::diskName())->toBe('local');
 });

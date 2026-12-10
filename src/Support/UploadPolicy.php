@@ -17,6 +17,21 @@ use JsonException;
  */
 final class UploadPolicy
 {
+    /**
+     * Detected MIME types the upload endpoint refuses by default, because browsers can run
+     * them when they're served back from the app's own domain. `alfakit.uploads.blocked_mime_types`
+     * defaults to this list; see blockedMimeTypes().
+     *
+     * @var list<string>
+     */
+    public const DEFAULT_BLOCKED_MIME_TYPES = [
+        'text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/javascript',
+        'application/javascript', 'application/x-javascript', 'text/x-php',
+        'application/x-php', 'application/x-httpd-php', 'application/x-msdownload',
+        'application/x-dosexec', 'application/x-executable', 'application/x-sh',
+        'text/x-shellscript', 'application/java-archive', 'text/xml', 'application/xml',
+    ];
+
     private const TTL_SECONDS = 43200;
 
     /**
@@ -83,6 +98,32 @@ final class UploadPolicy
         $types = isset($data['types']) && is_array($data['types']) ? array_values(array_map('strval', $data['types'])) : null;
 
         return new self(isset($data['max']) && is_numeric($data['max']) ? (int) $data['max'] : self::defaultMaxKb(), $types);
+    }
+
+    /**
+     * The detected MIME types the upload endpoint refuses (lowercase): the app's
+     * `alfakit.uploads.blocked_mime_types` when it sets a list, else the default list. A config
+     * published before the key existed has an `uploads` group without it, which replaces the
+     * package's whole group, so a missing (or null) key must not mean "block nothing". Only an
+     * explicit empty array turns the check off.
+     *
+     * @return list<string>
+     */
+    public static function blockedMimeTypes(): array
+    {
+        $configured = config('alfakit.uploads.blocked_mime_types');
+        $types = is_array($configured) ? $configured : self::DEFAULT_BLOCKED_MIME_TYPES;
+
+        return array_values(array_map(static fn (mixed $type): string => strtolower(trim((string) $type)), $types));
+    }
+
+    /**
+     * Whether the app's config sets `alfakit.uploads.blocked_mime_types` itself (`alfakit:doctor`
+     * and `alfakit:upgrade` point out configs published before the key existed).
+     */
+    public static function configuresBlockedMimeTypes(): bool
+    {
+        return is_array(config('alfakit.uploads.blocked_mime_types'));
     }
 
     public static function defaultMaxKb(): int

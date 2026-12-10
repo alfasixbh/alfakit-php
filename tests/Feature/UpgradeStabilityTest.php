@@ -163,6 +163,18 @@ it('runs without any plugin or package.json', function (): void {
         ->assertSuccessful();
 });
 
+it('points out a published config without uploads.blocked_mime_types', function (): void {
+    $this->artisan('alfakit:upgrade')
+        ->doesntExpectOutputToContain('uploads.blocked_mime_types')
+        ->assertSuccessful();
+
+    config()->set('alfakit.uploads', ['temporary_disk' => 'local', 'max_size_kb' => 12288]);
+
+    $this->artisan('alfakit:upgrade')
+        ->expectsOutputToContain('has no uploads.blocked_mime_types')
+        ->assertSuccessful();
+});
+
 // ------------------------------------------------------------------ Plugin generator
 
 it('declares compatibility in generated plugins', function (): void {

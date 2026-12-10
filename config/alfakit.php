@@ -54,14 +54,11 @@ return [
         'chunk_size' => (int) env('ALFAKIT_UPLOAD_CHUNK_SIZE', 5 * 1024 * 1024),
 
         // Detected MIME types the upload endpoint refuses outright, because browsers can
-        // run them when they're served back from your own domain.
-        'blocked_mime_types' => [
-            'text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/javascript',
-            'application/javascript', 'application/x-javascript', 'text/x-php',
-            'application/x-php', 'application/x-httpd-php', 'application/x-msdownload',
-            'application/x-dosexec', 'application/x-executable', 'application/x-sh',
-            'text/x-shellscript', 'application/java-archive', 'text/xml', 'application/xml',
-        ],
+        // run them when they're served back from your own domain: HTML, SVG, JavaScript,
+        // PHP, shell scripts, executables, JAR and XML (UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES).
+        // A list of your own replaces it; when the key is missing the default list applies,
+        // and only an explicit empty array turns the check off.
+        'blocked_mime_types' => AlfaSix\Alfakit\Support\UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES,
     ],
 
     /*

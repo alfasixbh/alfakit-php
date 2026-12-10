@@ -178,9 +178,7 @@ class UploadController
     {
         // Trust the detected type, never the client's name or Content-Type.
         $mime = (string) $file->getMimeType();
-        $blocked = array_map('strtolower', (array) config('alfakit.uploads.blocked_mime_types', []));
-
-        if (in_array(strtolower($mime), $blocked, true) || ! $policy->accepts($mime, $originalName)) {
+        if (in_array(strtolower($mime), UploadPolicy::blockedMimeTypes(), true) || ! $policy->accepts($mime, $originalName)) {
             throw ValidationException::withMessages(['file' => __('alfakit::forms.file_upload.invalid_type')]);
         }
 
@@ -189,7 +187,7 @@ class UploadController
         $directory = TemporaryUpload::directory();
         $disk = TemporaryUpload::disk();
 
-        $path = $file->storeAs($directory, $name, ['disk' => config('alfakit.uploads.temporary_disk', config('filesystems.default'))]);
+        $path = $file->storeAs($directory, $name, ['disk' => TemporaryUpload::diskName()]);
 
         abort_if($path === false, 500, 'The file could not be stored.');
 

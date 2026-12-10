@@ -356,3 +356,22 @@ it('passes a standalone install that has no panel', function (): void {
         (fn () => $this->panels = $panels)->call($manager);
     }
 });
+
+it('warns when the published config has no uploads.blocked_mime_types or an empty one', function (): void {
+    healthyApp($this->env);
+
+    expect(doctorChecks()['Uploads › Blocked types']->status->value)->toBe('ok');
+
+    // A config published before the key existed: its `uploads` group replaces the package's.
+    config()->set('alfakit.uploads', ['temporary_disk' => 'local', 'max_size_kb' => 12288]);
+    $check = doctorChecks()['Uploads › Blocked types'];
+
+    expect($check->status->value)->toBe('warning')
+        ->and($check->message)->toContain('the default list applies')
+        ->and($check->fix)->toContain('UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES');
+
+    config()->set('alfakit.uploads.blocked_mime_types', []);
+
+    expect(doctorChecks()['Uploads › Blocked types']->status->value)->toBe('warning')
+        ->and(doctorChecks()['Uploads › Blocked types']->message)->toContain('is empty');
+});

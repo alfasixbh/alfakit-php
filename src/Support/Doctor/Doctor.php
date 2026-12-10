@@ -9,6 +9,7 @@ use AlfaSix\Alfakit\Pages\Page;
 use AlfaSix\Alfakit\Panel;
 use AlfaSix\Alfakit\PanelProvider;
 use AlfaSix\Alfakit\Resources\Resource;
+use AlfaSix\Alfakit\Support\UploadPolicy;
 use AlfaSix\Alfakit\Versions\HasRecordVersions;
 use AlfaSix\Alfakit\Widgets\Widget;
 use Closure;
@@ -77,6 +78,7 @@ class Doctor
             $this->panelChecks(...),
             $this->translationChecks(...),
             $this->storageChecks(...),
+            $this->uploadChecks(...),
             $this->queueChecks(...),
             $this->broadcastingChecks(...),
             $this->migrationChecks(...),
@@ -664,6 +666,36 @@ class Doctor
         if (! $checked) {
             yield DoctorCheck::skipped('Storage', 'Public disks', 'uploads use no public local disk');
         }
+    }
+
+    // ---------------------------------------------------------------- Uploads
+
+    /**
+     * A config published before `uploads.blocked_mime_types` existed has an `uploads` group
+     * without it, which replaces the package's whole group. The default list still applies
+     * (UploadPolicy::blockedMimeTypes()), but the config file doesn't say so; an empty list
+     * lets HTML, SVG and scripts be uploaded.
+     *
+     * @return iterable<DoctorCheck>
+     */
+    protected function uploadChecks(): iterable
+    {
+        if (! UploadPolicy::configuresBlockedMimeTypes()) {
+            yield DoctorCheck::warning(
+                'Uploads',
+                'Blocked types',
+                'config/alfakit.php has no uploads.blocked_mime_types (published before it existed): the default list applies',
+                "Add 'blocked_mime_types' => \\AlfaSix\\Alfakit\\Support\\UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES to the uploads group of config/alfakit.php.",
+            );
+
+            return;
+        }
+
+        $count = count(UploadPolicy::blockedMimeTypes());
+
+        yield $count === 0
+            ? DoctorCheck::warning('Uploads', 'Blocked types', 'uploads.blocked_mime_types is empty: HTML, SVG, scripts and executables can be uploaded and served from your domain', 'Use \\AlfaSix\\Alfakit\\Support\\UploadPolicy::DEFAULT_BLOCKED_MIME_TYPES, or allow only the types you need.')
+            : DoctorCheck::ok('Uploads', 'Blocked types', "{$count} detected types refused");
     }
 
     // ---------------------------------------------------------------- Queue

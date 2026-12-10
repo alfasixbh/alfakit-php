@@ -27,7 +27,19 @@ final class TemporaryUpload
 
     public static function disk(): Filesystem
     {
-        return Storage::disk(config('alfakit.uploads.temporary_disk', config('filesystems.default')));
+        return Storage::disk(self::diskName());
+    }
+
+    /**
+     * The temporary disk (`alfakit.uploads.temporary_disk`). Without one it is `local`, the
+     * package default, never the app's default disk: that may be public, and temporary files
+     * are not validated yet.
+     */
+    public static function diskName(): string
+    {
+        $disk = config('alfakit.uploads.temporary_disk');
+
+        return is_string($disk) && $disk !== '' ? $disk : 'local';
     }
 
     public static function directory(): string
